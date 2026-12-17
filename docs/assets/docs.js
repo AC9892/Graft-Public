@@ -1,9 +1,44 @@
-document.querySelector('#filter')?.addEventListener('input',e=>{for(const a of document.querySelectorAll('#topics a'))a.hidden=!a.textContent.toLowerCase().includes(e.target.value.toLowerCase())});for(const pre of document.querySelectorAll('.docbody pre')){const b=document.createElement('button');b.className='copy';b.textContent='Copy';b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(pre.querySelector('code').textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}catch{b.textContent='Copy unavailable'}};pre.prepend(b)}
+const filter = document.querySelector('#filter');
+const topics = [...document.querySelectorAll('#topics a')];
+filter?.addEventListener('input', () => {
+  const terms = filter.value.trim().toLowerCase().split(/\s+/);
+  for (const topic of topics) {
+    const section = document.getElementById(topic.hash.slice(1));
+    const searchable = (topic.textContent + ' ' + (section?.textContent ?? '')).toLowerCase();
+    topic.hidden = !terms.every(term => searchable.includes(term));
+  }
+  document.querySelector('#no-topics').hidden = topics.some(topic => !topic.hidden);
+});
 
-for(const code of document.querySelectorAll('.docbody pre code')){
- const source=code.textContent;
- const pattern=/"(?:\\.|[^"\\])*"|#[^\n]*|\b(?:0x[\da-fA-F]+|\d+)\b|\b(?:def|return|if|else|while|break|require|pack|effect|ensure)\b|\b(?:u(?:8|16|32|64|128)(?:be|le)?|i(?:8|16|32|64|128)|bool|bytes|string)\b|\b[a-zA-Z_]\w*(?=\s*\()|:=|\|>|<=|>=|<|>|\b[a-zA-Z_]\w*\b/g;
- const colors={kw:'#569CD6',control:'#C586C0',type:'#4EC9B0',fn:'#DCDCAA',str:'#CE9178',num:'#B5CEA8',comment:'#6A9955',mutation:'#FFB454',pipe:'#FF79C6',compare:'#E06C75',compareEq:'#56B6C2',variable:'#9CDCFE'};
- let pos=0;const frag=document.createDocumentFragment();
- for(const m of source.matchAll(pattern)){frag.append(document.createTextNode(source.slice(pos,m.index)));const t=m[0];let k=t.startsWith('"')?'str':t.startsWith('#')?'comment':/^\d/.test(t)?'num':/^(def|pack|effect)$/.test(t)?'kw':/^(return|if|else|while|break|require|ensure)$/.test(t)?'control':/^(u(?:8|16|32|64|128)(?:be|le)?|i(?:8|16|32|64|128)|bool|bytes|string)$/.test(t)?'type':t===':='?'mutation':t==='|>'?'pipe':/^[<>]=$/.test(t)?'compareEq':/^[<>]$/.test(t)?'compare':/^\s*\(/.test(source.slice(m.index+t.length))?'fn':'variable';const span=document.createElement('span');span.className='graft-token token-'+k;span.style.setProperty('--token',colors[k]);span.textContent=t;frag.append(span);pos=m.index+t.length}frag.append(document.createTextNode(source.slice(pos)));code.replaceChildren(frag);
+for (const code of document.querySelectorAll('pre code[data-language]')) {
+  const source = code.textContent;
+  const fragment = document.createDocumentFragment();
+  for (const { text, kind } of GraftSyntax.tokenize(source, code.dataset.language)) {
+    if (!kind) {
+      fragment.append(text);
+      continue;
+    }
+    const span = document.createElement('span');
+    span.className = 'graft-token';
+    span.style.setProperty('--token', GraftSyntax.palette[kind]);
+    span.textContent = text;
+    fragment.append(span);
+  }
+  code.replaceChildren(fragment);
+
+  const button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'Copy';
+  button.setAttribute('aria-label', 'Copy code');
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Copy unavailable';
+    }
+    setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+  });
+  code.parentElement.prepend(button);
 }
